@@ -130,6 +130,17 @@ func (s *SwitchingPlanService) Review(id, actorID uint64, decision, comment, req
 		if decision != constants.PlanApproved && decision != constants.PlanAborted {
 			return util.NewAppError(constants.CodeValidationFailed, "无效的复核决定")
 		}
+		// 复核必须由与创建人不同的复核人执行，满足双签制。
+		if plan.CreatedBy == actorID {
+			return util.NewAppError(constants.CodeForbidden, "复核人不能与计划创建人为同一人")
+		}
+		if plan.SubmittedBy == actorID {
+			return util.NewAppError(constants.CodeForbidden, "复核人不能与提交人为同一人")
+		}
+		// 复核人需具备有效资质。
+		if err := ensureQualifiedOperator(tx, actorID); err != nil {
+			return err
+		}
 		now := time.Now()
 		plan.Status = decision
 		plan.ReviewedBy = actorID
@@ -197,7 +208,8 @@ func stateConflict(from, to string) error {
 func canPlanTransition(from, to string) bool {
 	switch from {
 	case constants.PlanDraft:
-		return to == constants.PlanReview || to == constants.PlanExecuting
+		// 草稿必须先提交复核，禁止直接进入执行。
+		return to == constants.PlanReview
 	case constants.PlanReview:
 		return to == constants.PlanApproved || to == constants.PlanAborted
 	case constants.PlanApproved:
@@ -209,10 +221,11 @@ func canPlanTransition(from, to string) bool {
 	}
 }
 
+// canStepTransition models irreversible, forward-only permit-step progression.
+// An acknowledged step never reverts to ready — execution is append-only.
 func canStepTransition(from, to string) bool {
 	return (from == constants.StepBlocked && to == constants.StepReady) ||
-		(from == constants.StepReady && (to == constants.StepAcknowledged || to == constants.StepFailed)) ||
-		(from == constants.StepAcknowledged && to == constants.StepReady)
+		(from == constants.StepReady && (to == constants.StepAcknowledged || to == constants.StepFailed))
 }
 
 func (s *SwitchingPlanService) List(page, pageSize int, status string) ([]model.SwitchingPlan, int64, error) {

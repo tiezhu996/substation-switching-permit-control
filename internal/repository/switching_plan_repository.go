@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"gridpermit/internal/constants"
 	"gridpermit/internal/model"
 
 	"gorm.io/gorm"
@@ -65,9 +64,7 @@ func (r *SwitchingPlanRepository) List(page, pageSize int, status string) ([]mod
 	var list []model.SwitchingPlan
 	var total int64
 	q := r.db.Model(&model.SwitchingPlan{})
-	if status == constants.PlanReview {
-		q = q.Where("status IN ?", []string{status, constants.PlanDraft})
-	} else if status != "" {
+	if status != "" {
 		q = q.Where("status = ?", status)
 	}
 	if err := q.Count(&total).Error; err != nil {

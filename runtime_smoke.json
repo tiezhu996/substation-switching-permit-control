@@ -2,7 +2,7 @@
   "project_intro": "基于 Go 实现的变电站倒闸许可编排 Web 项目，一款后端服务，完成倒闸计划编排、许可步骤双人复核、执行回执与审计追踪。",
   "mode": "service",
   "start": "go run ./cmd/server",
-  "workdir": "backend",
+  "workdir": ".",
   "env": {
     "SERVER_PORT": "19503",
     "DB_HOST": "127.0.0.1",
@@ -15,6 +15,8 @@
     "GIN_MODE": "release"
   },
   "ready_url": "http://127.0.0.1:19503/healthz",
-  "ready_status": [200],
+  "ready_status": [
+    200
+  ],
   "startup_timeout": 30
 }
