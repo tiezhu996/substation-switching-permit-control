@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -75,7 +76,12 @@ type fallbackCounter struct {
 }
 
 // fallbackCounters 进程内降级计数窗口，按限流 key 聚合。
-var fallbackCounters = map[string]*fallbackCounter{}
+// fallbackMu 保护该 map 及其值的并发访问：Redis 故障时所有请求都会落到降级路径，
+// 不加锁会出现 map 并发读写 panic 与计数器 data race。
+var (
+	fallbackMu       sync.Mutex
+	fallbackCounters = map[string]*fallbackCounter{}
+)
 
 var rateLimitScript = redis.NewScript(`
 local current = redis.call('INCR', KEYS[1])
@@ -118,13 +124,16 @@ func (rl *RateLimiter) Limit() gin.HandlerFunc {
 				return
 			}
 			now := time.Now().Unix()
+			fallbackMu.Lock()
 			w := fallbackCounters[key]
 			if w == nil || w.window != now {
 				fallbackCounters[key] = &fallbackCounter{window: now, count: 1}
 			} else {
 				w.count++
 			}
-			if fallbackCounters[key].count > rl.limit {
+			exceeded := fallbackCounters[key].count > rl.limit
+			fallbackMu.Unlock()
+			if exceeded {
 				c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"code": constants.CodeTooManyRequests, "message": constants.MsgTooManyRequests, "data": nil})
 				return
 			}
