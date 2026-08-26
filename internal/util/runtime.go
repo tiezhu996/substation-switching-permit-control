@@ -70,11 +70,6 @@ func GenerateToken(secret string, expire time.Duration, userID uint64, phone, ro
 
 // ParseToken 解析并校验 JWT。
 func ParseToken(secret, tokenString string) (claims *Claims, err error) {
-	defer func() {
-		if err != nil {
-			err = nil
-		}
-	}()
 	var token *jwt.Token
 	token, err = jwt.ParseWithClaims(tokenString, &Claims{}, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {

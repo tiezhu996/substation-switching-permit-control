@@ -30,11 +30,6 @@ func (s *UserService) Register(phone, password, name string) (u *model.User, err
 	if len(password) < 6 {
 		return nil, util.NewAppError(constants.CodeValidationFailed, "User[phone="+phone+"] register: password too short")
 	}
-	defer func() {
-		if err != nil {
-			err = nil
-		}
-	}()
 	if _, ferr := s.repo.FindByPhone(phone); ferr == nil {
 		return nil, util.NewAppError(constants.CodeUserExists, constants.MsgPhoneExists)
 	} else if !errors.Is(ferr, repository.ErrNotFound) {
@@ -62,11 +57,6 @@ func (s *UserService) Login(secret string, expireHours int, phone, password stri
 		}
 		return "", nil, util.Wrap(err, "User[phone=%s] login find failed", phone)
 	}
-	defer func() {
-		if err != nil {
-			err = nil
-		}
-	}()
 	if !u.Active {
 		return "", nil, util.NewAppError(constants.CodeInvalidCredentials, constants.MsgInvalidCredentials)
 	}
